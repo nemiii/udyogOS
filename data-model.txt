@@ -1,0 +1,660 @@
+Factory-Agnostic Data Model for udyogOS
+Entity Relationship Diagram (ASCII)
+
+┌─────────────┐       ┌─────────────┐       ┌─────────────┐
+│   factory   │       │  employees  │       │   shifts    │
+│─────────────│       │─────────────│       │─────────────│
+│ id (PK)     │       │ id (PK)     │       │ id (PK)     │
+│ name        │◀──┐   │ factory_id  │───┐   │ factory_id  │──┐
+│ ...         │   │   │ name        │   │   │ name        │  │
+└─────────────┘   │   │ role        │   │   │ start_time  │  │
+                  │   └─────────────┘   │   └─────────────┘  │
+                  │          │          │          │         │
+                  │          │          │          │         │
+                  │          ▼          ▼          ▼         │
+                  │   ┌─────────────────────────────────┐    │
+                  │   │       shift_assignments         │    │
+                  │   │─────────────────────────────────│    │
+                  │   │ id (PK)                         │    │
+                  │   │ employee_id (FK) ───────────────┼────┘
+                  │   │ machine_id (FK) ────────────┐   │
+                  │   │ shift_id (FK) ──────────────┼───┘
+                  │   │ date                        │   │
+                  │   └─────────────────────────────┼───┘
+                  │                                 │
+                  │   ┌─────────────┐               │
+                  │   │  machines   │◀──────────────┘
+                  │   │─────────────│
+                  └───│ factory_id  │
+                      │ id (PK)     │
+                      │ name        │◀─────────────────────────┐
+                      │ type        │                          │
+                      └─────────────┘                          │
+                                                               │
+┌─────────────┐       ┌─────────────┐       ┌─────────────────┼───┐
+│  products   │       │raw_materials│       │ production_logs │   │
+│─────────────│       │─────────────│       │─────────────────────│
+│ id (PK)     │◀──┐   │ id (PK)     │◀──┐   │ id (PK)             │
+│ factory_id  │   │   │ factory_id  │   │   │ machine_id (FK) ────┘
+│ name        │   │   │ name        │   │   │ product_id (FK) ──┐
+│ sku         │   │   │ sku         │   │   │ employee_id (FK)  │
+└─────────────┘   │   └─────────────┘   │   │ shift_id (FK)     │
+      │           │          │          │   │ quantity          │
+      │           │          │          │   └───────────────────┘
+      ▼           │          ▼          │            │
+┌─────────────────┴──────────────────────┴───┐       │
+│          bill_of_materials (BOM)           │       │
+│────────────────────────────────────────────│       │
+│ id (PK)                                    │       │
+│ product_id (FK) ◀──────────────────────────┼───────┘
+│ raw_material_id (FK)                       │
+│ quantity_required                          │
+└────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────┐
+│         inventory_transactions              │
+│─────────────────────────────────────────────│
+│ id (PK)                                     │
+│ item_type (product | raw_material)          │
+│ item_id (FK to products or raw_materials)   │
+│ transaction_type (in | out | adjust | waste)│
+│ quantity                                    │
+│ reference_type (order | production | manual)│
+│ reference_id                                │
+└─────────────────────────────────────────────┘
+
+┌─────────────┐       ┌─────────────────────────┐
+│   clients   │       │         orders          │
+│─────────────│       │─────────────────────────│
+│ id (PK)     │◀──────│ client_id (FK)          │
+│ factory_id  │       │ id (PK)                 │
+│ name        │       │ product_id (FK) ────────┼──▶ products
+│ contact     │       │ quantity                │
+└─────────────┘       │ status                  │
+                      │ deadline                │
+                      └─────────────────────────┘
+Complete Table Definitions
+1. FACTORY (Core Setup)
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: factory                                                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Stores factory/business identity and configuration                 │
+│ Note: Single-row table for standalone installations                         │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ name             │ TEXT         │ NO       │ -       │ Factory name         │
+│ industry_type    │ TEXT         │ YES      │ NULL    │ textile/plastic/fmcg │
+│ address          │ TEXT         │ YES      │ NULL    │ Physical address     │
+│ city             │ TEXT         │ YES      │ NULL    │ City                 │
+│ state            │ TEXT         │ YES      │ NULL    │ State/Province       │
+│ country          │ TEXT         │ YES      │ 'India' │ Country              │
+│ phone            │ TEXT         │ YES      │ NULL    │ Contact phone        │
+│ email            │ TEXT         │ YES      │ NULL    │ Contact email        │
+│ gstin            │ TEXT         │ YES      │ NULL    │ Tax ID (GST/VAT)     │
+│ logo_path        │ TEXT         │ YES      │ NULL    │ Path to logo image   │
+│ currency_code    │ TEXT         │ NO       │ 'INR'   │ ISO currency code    │
+│ date_format      │ TEXT         │ NO       │ 'DD/MM/'│ Display date format  │
+│ fiscal_year_start│ TEXT         │ NO       │ '04-01' │ MM-DD fiscal start   │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ updated_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships: None (root entity)
+Indexes: PRIMARY KEY (id)
+2. MACHINES
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: machines                                                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Equipment/machinery registry for production tracking               │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ factory_id       │ TEXT         │ NO       │ -       │ FK → factory.id      │
+│ code             │ TEXT         │ NO       │ -       │ Machine code (M-001) │
+│ name             │ TEXT         │ NO       │ -       │ Display name         │
+│ type             │ TEXT         │ YES      │ NULL    │ Machine category     │
+│ manufacturer     │ TEXT         │ YES      │ NULL    │ Make/brand           │
+│ model            │ TEXT         │ YES      │ NULL    │ Model number         │
+│ serial_number    │ TEXT         │ YES      │ NULL    │ Serial/asset number  │
+│ location         │ TEXT         │ YES      │ NULL    │ Floor/area/line      │
+│ capacity_per_hour│ REAL         │ YES      │ NULL    │ Rated output/hour    │
+│ capacity_unit    │ TEXT         │ YES      │ NULL    │ pcs/kg/meters/etc    │
+│ status           │ TEXT         │ NO       │'active' │ active/maintenance/  │
+│                  │              │          │         │ retired              │
+│ purchase_date    │ TEXT         │ YES      │ NULL    │ Date acquired        │
+│ notes            │ TEXT         │ YES      │ NULL    │ Free-form notes      │
+│ is_deleted       │ INTEGER      │ NO       │ 0       │ Soft delete flag     │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ updated_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships:
+  - factory_id → factory.id (Many machines belong to one factory)
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (factory_id, code)
+  - INDEX (factory_id, status)
+3. EMPLOYEES
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: employees                                                            │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Worker registry for shift assignment and production attribution    │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ factory_id       │ TEXT         │ NO       │ -       │ FK → factory.id      │
+│ employee_code    │ TEXT         │ NO       │ -       │ Employee ID (E-001)  │
+│ name             │ TEXT         │ NO       │ -       │ Full name            │
+│ phone            │ TEXT         │ YES      │ NULL    │ Contact number       │
+│ role             │ TEXT         │ NO       │'operator│ operator/supervisor/ │
+│                  │              │          │         │ admin/manager        │
+│ department       │ TEXT         │ YES      │ NULL    │ Department/section   │
+│ join_date        │ TEXT         │ YES      │ NULL    │ Date of joining      │
+│ hourly_rate      │ REAL         │ YES      │ NULL    │ Wage rate (optional) │
+│ status           │ TEXT         │ NO       │'active' │ active/inactive/     │
+│                  │              │          │         │ terminated           │
+│ can_login        │ INTEGER      │ NO       │ 0       │ App access allowed   │
+│ pin_hash         │ TEXT         │ YES      │ NULL    │ 4-6 digit PIN hash   │
+│ notes            │ TEXT         │ YES      │ NULL    │ Free-form notes      │
+│ is_deleted       │ INTEGER      │ NO       │ 0       │ Soft delete flag     │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ updated_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (factory_id, employee_code)
+  - INDEX (factory_id, status)
+  - INDEX (factory_id, role)
+4. SHIFTS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: shifts                                                               │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Define working shift timings (morning/evening/night)               │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ factory_id       │ TEXT         │ NO       │ -       │ FK → factory.id      │
+│ name             │ TEXT         │ NO       │ -       │ Shift name           │
+│ code             │ TEXT         │ NO       │ -       │ Short code (S1/S2)   │
+│ start_time       │ TEXT         │ NO       │ -       │ HH:MM (24hr format)  │
+│ end_time         │ TEXT         │ NO       │ -       │ HH:MM (24hr format)  │
+│ break_minutes    │ INTEGER      │ NO       │ 0       │ Total break time     │
+│ is_overnight     │ INTEGER      │ NO       │ 0       │ Crosses midnight     │
+│ is_active        │ INTEGER      │ NO       │ 1       │ Currently in use     │
+│ display_order    │ INTEGER      │ NO       │ 0       │ Sort order in UI     │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ updated_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (factory_id, code)
+  - INDEX (factory_id, is_active)
+5. SHIFT_ASSIGNMENTS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: shift_assignments                                                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Daily assignment of employees to machines for specific shifts      │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ factory_id       │ TEXT         │ NO       │ -       │ FK → factory.id      │
+│ employee_id      │ TEXT         │ NO       │ -       │ FK → employees.id    │
+│ machine_id       │ TEXT         │ YES      │ NULL    │ FK → machines.id     │
+│ shift_id         │ TEXT         │ NO       │ -       │ FK → shifts.id       │
+│ assignment_date  │ TEXT         │ NO       │ -       │ YYYY-MM-DD           │
+│ assigned_by      │ TEXT         │ YES      │ NULL    │ FK → employees.id    │
+│ notes            │ TEXT         │ YES      │ NULL    │ Special instructions │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ updated_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+  - employee_id → employees.id
+  - machine_id → machines.id (nullable for non-machine roles)
+  - shift_id → shifts.id
+  - assigned_by → employees.id (supervisor who made assignment)
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (employee_id, assignment_date, shift_id)
+  - INDEX (factory_id, assignment_date)
+  - INDEX (machine_id, assignment_date, shift_id)
+6. PRODUCTS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: products                                                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Finished goods manufactured by the factory                         │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ factory_id       │ TEXT         │ NO       │ -       │ FK → factory.id      │
+│ sku              │ TEXT         │ NO       │ -       │ Stock keeping unit   │
+│ name             │ TEXT         │ NO       │ -       │ Product name         │
+│ description      │ TEXT         │ YES      │ NULL    │ Detailed description │
+│ category         │ TEXT         │ YES      │ NULL    │ Product category     │
+│ unit             │ TEXT         │ NO       │ 'pcs'   │ pcs/kg/meters/liters │
+│ unit_price       │ REAL         │ YES      │ NULL    │ Selling price/unit   │
+│ cost_price       │ REAL         │ YES      │ NULL    │ Cost price/unit      │
+│ min_stock_level  │ REAL         │ YES      │ NULL    │ Reorder point        │
+│ current_stock    │ REAL         │ NO       │ 0       │ Denormalized balance │
+│ hsn_code         │ TEXT         │ YES      │ NULL    │ Tax classification   │
+│ is_active        │ INTEGER      │ NO       │ 1       │ Available for orders │
+│ is_deleted       │ INTEGER      │ NO       │ 0       │ Soft delete flag     │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ updated_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (factory_id, sku)
+  - INDEX (factory_id, category)
+  - INDEX (factory_id, is_active)
+7. RAW_MATERIALS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: raw_materials                                                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Input materials consumed in production                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ factory_id       │ TEXT         │ NO       │ -       │ FK → factory.id      │
+│ sku              │ TEXT         │ NO       │ -       │ Material code        │
+│ name             │ TEXT         │ NO       │ -       │ Material name        │
+│ description      │ TEXT         │ YES      │ NULL    │ Detailed description │
+│ category         │ TEXT         │ YES      │ NULL    │ Material category    │
+│ unit             │ TEXT         │ NO       │ 'kg'    │ kg/meters/liters/pcs │
+│ unit_cost        │ REAL         │ YES      │ NULL    │ Purchase cost/unit   │
+│ min_stock_level  │ REAL         │ YES      │ NULL    │ Reorder point        │
+│ current_stock    │ REAL         │ NO       │ 0       │ Denormalized balance │
+│ supplier_name    │ TEXT         │ YES      │ NULL    │ Primary supplier     │
+│ supplier_contact │ TEXT         │ YES      │ NULL    │ Supplier phone/email │
+│ lead_time_days   │ INTEGER      │ YES      │ NULL    │ Avg delivery time    │
+│ is_active        │ INTEGER      │ NO       │ 1       │ Available for use    │
+│ is_deleted       │ INTEGER      │ NO       │ 0       │ Soft delete flag     │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ updated_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (factory_id, sku)
+  - INDEX (factory_id, category)
+8. BILL_OF_MATERIALS (BOM)
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: bill_of_materials                                                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Recipe/formula - what raw materials make a product                 │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ factory_id       │ TEXT         │ NO       │ -       │ FK → factory.id      │
+│ product_id       │ TEXT         │ NO       │ -       │ FK → products.id     │
+│ raw_material_id  │ TEXT         │ NO       │ -       │ FK → raw_materials.id│
+│ quantity_required│ REAL         │ NO       │ -       │ Amount per unit prod │
+│ unit             │ TEXT         │ NO       │ -       │ Unit of measure      │
+│ wastage_percent  │ REAL         │ NO       │ 0       │ Expected wastage %   │
+│ is_optional      │ INTEGER      │ NO       │ 0       │ Optional ingredient  │
+│ notes            │ TEXT         │ YES      │ NULL    │ Special instructions │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ updated_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+  - product_id → products.id (one product has many BOM lines)
+  - raw_material_id → raw_materials.id
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (product_id, raw_material_id)
+  - INDEX (product_id)
+9. INVENTORY_TRANSACTIONS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: inventory_transactions                                               │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: All stock movements (in/out/adjust/waste) for products & materials │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ factory_id       │ TEXT         │ NO       │ -       │ FK → factory.id      │
+│ item_type        │ TEXT         │ NO       │ -       │ 'product' or         │
+│                  │              │          │         │ 'raw_material'       │
+│ item_id          │ TEXT         │ NO       │ -       │ FK → products.id or  │
+│                  │              │          │         │ raw_materials.id     │
+│ transaction_type │ TEXT         │ NO       │ -       │ stock_in/stock_out/  │
+│                  │              │          │         │ adjustment/wastage/  │
+│                  │              │          │         │ production_consume/  │
+│                  │              │          │         │ production_output    │
+│ quantity         │ REAL         │ NO       │ -       │ Positive = in,       │
+│                  │              │          │         │ Negative = out       │
+│ unit             │ TEXT         │ NO       │ -       │ Unit of measure      │
+│ unit_cost        │ REAL         │ YES      │ NULL    │ Cost at transaction  │
+│ reference_type   │ TEXT         │ YES      │ NULL    │ order/production/    │
+│                  │              │          │         │ purchase/manual      │
+│ reference_id     │ TEXT         │ YES      │ NULL    │ FK to related record │
+│ transaction_date │ TEXT         │ NO       │ -       │ YYYY-MM-DD           │
+│ performed_by     │ TEXT         │ YES      │ NULL    │ FK → employees.id    │
+│ reason           │ TEXT         │ YES      │ NULL    │ Explanation/notes    │
+│ batch_number     │ TEXT         │ YES      │ NULL    │ Lot/batch tracking   │
+│ balance_after    │ REAL         │ NO       │ -       │ Running balance      │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+  - item_id → products.id OR raw_materials.id (polymorphic via item_type)
+  - performed_by → employees.id
+  - reference_id → orders.id OR production_logs.id (polymorphic)
+
+Indexes:
+  - PRIMARY KEY (id)
+  - INDEX (factory_id, item_type, item_id)
+  - INDEX (factory_id, transaction_date)
+  - INDEX (factory_id, transaction_type)
+  - INDEX (reference_type, reference_id)
+10. PRODUCTION_LOGS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: production_logs                                                      │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Record what was produced, when, by whom, on which machine          │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────┬──────────────┬──────────┬─────────┬────────────────────┐
+│ Column             │ Type         │ Nullable │ Default │ Description        │
+├────────────────────┼──────────────┼──────────┼─────────┼────────────────────┤
+│ id                 │ TEXT         │ NO       │ uuid    │ Primary Key (UUID) │
+│ factory_id         │ TEXT         │ NO       │ -       │ FK → factory.id    │
+│ production_date    │ TEXT         │ NO       │ -       │ YYYY-MM-DD         │
+│ shift_id           │ TEXT         │ NO       │ -       │ FK → shifts.id     │
+│ machine_id         │ TEXT         │ YES      │ NULL    │ FK → machines.id   │
+│ product_id         │ TEXT         │ NO       │ -       │ FK → products.id   │
+│ operator_id        │ TEXT         │ YES      │ NULL    │ FK → employees.id  │
+│ quantity_produced  │ REAL         │ NO       │ -       │ Good output qty    │
+│ quantity_rejected  │ REAL         │ NO       │ 0       │ Rejected/defective │
+│ quantity_wasted    │ REAL         │ NO       │ 0       │ Material wastage   │
+│ unit               │ TEXT         │ NO       │ -       │ Unit of measure    │
+│ order_id           │ TEXT         │ YES      │ NULL    │ FK → orders.id     │
+│ start_time         │ TEXT         │ YES      │ NULL    │ HH:MM start        │
+│ end_time           │ TEXT         │ YES      │ NULL    │ HH:MM end          │
+│ downtime_minutes   │ INTEGER      │ NO       │ 0       │ Machine downtime   │
+│ downtime_reason    │ TEXT         │ YES      │ NULL    │ Reason for downtime│
+│ notes              │ TEXT         │ YES      │ NULL    │ Operator notes     │
+│ verified_by        │ TEXT         │ YES      │ NULL    │ FK → employees.id  │
+│ verified_at        │ TEXT         │ YES      │ NULL    │ Verification time  │
+│ created_at         │ TEXT         │ NO       │ now()   │ ISO8601 timestamp  │
+│ updated_at         │ TEXT         │ NO       │ now()   │ ISO8601 timestamp  │
+└────────────────────┴──────────────┴──────────┴─────────┴────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+  - shift_id → shifts.id
+  - machine_id → machines.id
+  - product_id → products.id
+  - operator_id → employees.id
+  - order_id → orders.id (if production is for specific order)
+  - verified_by → employees.id (supervisor verification)
+
+Indexes:
+  - PRIMARY KEY (id)
+  - INDEX (factory_id, production_date)
+  - INDEX (factory_id, product_id, production_date)
+  - INDEX (factory_id, machine_id, production_date)
+  - INDEX (order_id)
+11. CLIENTS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: clients                                                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Customers who place orders                                         │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ factory_id       │ TEXT         │ NO       │ -       │ FK → factory.id      │
+│ code             │ TEXT         │ NO       │ -       │ Client code (C-001)  │
+│ name             │ TEXT         │ NO       │ -       │ Company/client name  │
+│ contact_person   │ TEXT         │ YES      │ NULL    │ Primary contact name │
+│ phone            │ TEXT         │ YES      │ NULL    │ Contact phone        │
+│ email            │ TEXT         │ YES      │ NULL    │ Contact email        │
+│ address          │ TEXT         │ YES      │ NULL    │ Shipping address     │
+│ city             │ TEXT         │ YES      │ NULL    │ City                 │
+│ state            │ TEXT         │ YES      │ NULL    │ State/Province       │
+│ gstin            │ TEXT         │ YES      │ NULL    │ Client's tax ID      │
+│ payment_terms    │ TEXT         │ YES      │ NULL    │ Net 30/COD/etc       │
+│ credit_limit     │ REAL         │ YES      │ NULL    │ Max credit allowed   │
+│ notes            │ TEXT         │ YES      │ NULL    │ Free-form notes      │
+│ is_active        │ INTEGER      │ NO       │ 1       │ Active client        │
+│ is_deleted       │ INTEGER      │ NO       │ 0       │ Soft delete flag     │
+│ created_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ updated_at       │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (factory_id, code)
+  - INDEX (factory_id, is_active)
+12. ORDERS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: orders                                                               │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Customer orders with status tracking                               │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────┬──────────────┬──────────┬─────────┬────────────────────┐
+│ Column             │ Type         │ Nullable │ Default │ Description        │
+├────────────────────┼──────────────┼──────────┼─────────┼────────────────────┤
+│ id                 │ TEXT         │ NO       │ uuid    │ Primary Key (UUID) │
+│ factory_id         │ TEXT         │ NO       │ -       │ FK → factory.id    │
+│ order_number       │ TEXT         │ NO       │ -       │ Order ID (ORD-001) │
+│ client_id          │ TEXT         │ NO       │ -       │ FK → clients.id    │
+│ order_date         │ TEXT         │ NO       │ -       │ YYYY-MM-DD placed  │
+│ expected_date      │ TEXT         │ YES      │ NULL    │ YYYY-MM-DD deadline│
+│ status             │ TEXT         │ NO       │'pending'│ pending/confirmed/ │
+│                    │              │          │         │ in_progress/       │
+│                    │              │          │         │ completed/shipped/ │
+│                    │              │          │         │ cancelled          │
+│ priority           │ TEXT         │ NO       │'normal' │ low/normal/high/   │
+│                    │              │          │         │ urgent             │
+│ total_amount       │ REAL         │ YES      │ NULL    │ Order value        │
+│ notes              │ TEXT         │ YES      │ NULL    │ Special instruct.  │
+│ completed_date     │ TEXT         │ YES      │ NULL    │ Actual completion  │
+│ shipped_date       │ TEXT         │ YES      │ NULL    │ Dispatch date      │
+│ created_by         │ TEXT         │ YES      │ NULL    │ FK → employees.id  │
+│ is_deleted         │ INTEGER      │ NO       │ 0       │ Soft delete flag   │
+│ created_at         │ TEXT         │ NO       │ now()   │ ISO8601 timestamp  │
+│ updated_at         │ TEXT         │ NO       │ now()   │ ISO8601 timestamp  │
+└────────────────────┴──────────────┴──────────┴─────────┴────────────────────┘
+
+Relationships:
+  - factory_id → factory.id
+  - client_id → clients.id
+  - created_by → employees.id
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (factory_id, order_number)
+  - INDEX (factory_id, status)
+  - INDEX (factory_id, client_id)
+  - INDEX (factory_id, expected_date)
+13. ORDER_ITEMS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: order_items                                                          │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Line items for each order (products and quantities)                │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────┬──────────────┬──────────┬─────────┬────────────────────┐
+│ Column             │ Type         │ Nullable │ Default │ Description        │
+├────────────────────┼──────────────┼──────────┼─────────┼────────────────────┤
+│ id                 │ TEXT         │ NO       │ uuid    │ Primary Key (UUID) │
+│ order_id           │ TEXT         │ NO       │ -       │ FK → orders.id     │
+│ product_id         │ TEXT         │ NO       │ -       │ FK → products.id   │
+│ quantity_ordered   │ REAL         │ NO       │ -       │ Ordered amount     │
+│ quantity_produced  │ REAL         │ NO       │ 0       │ Completed so far   │
+│ quantity_shipped   │ REAL         │ NO       │ 0       │ Dispatched amount  │
+│ unit               │ TEXT         │ NO       │ -       │ Unit of measure    │
+│ unit_price         │ REAL         │ YES      │ NULL    │ Price per unit     │
+│ line_total         │ REAL         │ YES      │ NULL    │ qty × price        │
+│ notes              │ TEXT         │ YES      │ NULL    │ Line-item notes    │
+│ created_at         │ TEXT         │ NO       │ now()   │ ISO8601 timestamp  │
+│ updated_at         │ TEXT         │ NO       │ now()   │ ISO8601 timestamp  │
+└────────────────────┴──────────────┴──────────┴─────────┴────────────────────┘
+
+Relationships:
+  - order_id → orders.id (cascade delete)
+  - product_id → products.id
+
+Indexes:
+  - PRIMARY KEY (id)
+  - UNIQUE (order_id, product_id)
+  - INDEX (order_id)
+  - INDEX (product_id)
+14. SYNC INFRASTRUCTURE TABLES
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: _sync_devices                                                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Track this device's identity for sync                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ device_id        │ TEXT         │ NO       │ uuid    │ Primary Key (UUID)   │
+│ device_name      │ TEXT         │ YES      │ NULL    │ Computer name        │
+│ registered_at    │ TEXT         │ NO       │ now()   │ First registration   │
+│ last_sync_at     │ TEXT         │ YES      │ NULL    │ Last successful sync │
+│ sync_server_url  │ TEXT         │ YES      │ NULL    │ Remote server URL    │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: _change_log                                                          │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Event log for offline-first sync (captures all mutations)          │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ INTEGER      │ NO       │ auto    │ Primary Key (auto)   │
+│ table_name       │ TEXT         │ NO       │ -       │ Affected table       │
+│ row_id           │ TEXT         │ NO       │ -       │ PK of affected row   │
+│ operation        │ TEXT         │ NO       │ -       │ INSERT/UPDATE/DELETE │
+│ data_json        │ TEXT         │ NO       │ -       │ Full row as JSON     │
+│ changed_columns  │ TEXT         │ YES      │ NULL    │ JSON array of cols   │
+│ device_id        │ TEXT         │ NO       │ -       │ Origin device        │
+│ user_role        │ TEXT         │ YES      │ NULL    │ operator/supervisor  │
+│ timestamp        │ TEXT         │ NO       │ now()   │ ISO8601 timestamp    │
+│ synced           │ INTEGER      │ NO       │ 0       │ 0=pending, 1=synced  │
+│ sync_error       │ TEXT         │ YES      │ NULL    │ Last sync error      │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+
+Indexes:
+  - PRIMARY KEY (id)
+  - INDEX (synced, timestamp)
+  - INDEX (table_name, row_id)
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ TABLE: _conflict_archive                                                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ Purpose: Store losing side of conflict resolution for audit                 │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┬──────────────┬──────────┬─────────┬──────────────────────┐
+│ Column           │ Type         │ Nullable │ Default │ Description          │
+├──────────────────┼──────────────┼──────────┼─────────┼──────────────────────┤
+│ id               │ INTEGER      │ NO       │ auto    │ Primary Key          │
+│ table_name       │ TEXT         │ NO       │ -       │ Affected table       │
+│ row_id           │ TEXT         │ NO       │ -       │ Conflicting row      │
+│ local_data       │ TEXT         │ NO       │ -       │ Local version JSON   │
+│ remote_data      │ TEXT         │ NO       │ -       │ Remote version JSON  │
+│ resolution       │ TEXT         │ NO       │ -       │ local_wins/remote_wins│
+│ resolution_reason│ TEXT         │ YES      │ NULL    │ Why this resolution  │
+│ resolved_at      │ TEXT         │ NO       │ now()   │ When resolved        │
+└──────────────────┴──────────────┴──────────┴─────────┴──────────────────────┘
+Summary: Complete Entity List
+#	Table	Purpose	Key Relationships
+1	factory	Business identity	Root entity
+2	machines	Equipment registry	→ factory
+3	employees	Worker registry	→ factory
+4	shifts	Shift definitions	→ factory
+5	shift_assignments	Daily assignments	→ employees, machines, shifts
+6	products	Finished goods	→ factory
+7	raw_materials	Input materials	→ factory
+8	bill_of_materials	Product recipes	→ products, raw_materials
+9	inventory_transactions	Stock movements	→ products/raw_materials
+10	production_logs	Production records	→ machines, products, employees, shifts
+11	clients	Customer registry	→ factory
+12	orders	Customer orders	→ clients
+13	order_items	Order line items	→ orders, products
+14	_sync_devices	Device identity	Sync infrastructure
+15	_change_log	Mutation log	Sync infrastructure
+16	_conflict_archive	Conflict history	Sync infrastructure
+This model is:
+
+Factory-agnostic: No hardcoded fields for specific industries
+Extensible: category and notes fields allow customization
+Audit-ready: Timestamps, soft deletes, and change logs
+Sync-capable: Built-in change tracking infrastructure
+Simple: No deep hierarchies or complex joins required for common queries

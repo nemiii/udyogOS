@@ -1,0 +1,258 @@
+Refined Architecture for udyogOS
+1. Final Architecture Diagram (ASCII)
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           ELECTRON DESKTOP APP                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                        RENDERER PROCESS (UI)                         │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌────────────┐  │   │
+│  │  │   Setup     │  │  Inventory  │  │ Production  │  │  Reports   │  │   │
+│  │  │   Module    │  │   Module    │  │   Module    │  │   Module   │  │   │
+│  │  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘  └─────┬──────┘  │   │
+│  │         │                │                │               │         │   │
+│  │         └────────────────┴────────────────┴───────────────┘         │   │
+│  │                                  │                                   │   │
+│  │                    ┌─────────────▼─────────────┐                    │   │
+│  │                    │      State Manager        │                    │   │
+│  │                    │   (Zustand / Context)     │                    │   │
+│  │                    └─────────────┬─────────────┘                    │   │
+│  └──────────────────────────────────┼──────────────────────────────────┘   │
+│                                     │                                       │
+│                          IPC Bridge │ (contextBridge)                       │
+│                                     │                                       │
+│  ┌──────────────────────────────────▼──────────────────────────────────┐   │
+│  │                         MAIN PROCESS (Backend)                       │   │
+│  │                                                                      │   │
+│  │  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐   │   │
+│  │  │   Data Access    │  │   Sync Engine    │  │   Report Engine  │   │   │
+│  │  │     Layer        │  │                  │  │                  │   │   │
+│  │  │                  │  │ ┌──────────────┐ │  │ ┌──────────────┐ │   │   │
+│  │  │ ┌─────────────┐  │  │ │ Change Log   │ │  │ │ PDF Generator│ │   │   │
+│  │  │ │ Repository  │  │  │ │ Tracker      │ │  │ └──────────────┘ │   │   │
+│  │  │ │ Pattern     │  │  │ └──────────────┘ │  │ ┌──────────────┐ │   │   │
+│  │  │ └─────────────┘  │  │ ┌──────────────┐ │  │ │Excel Generator│ │   │   │
+│  │  │ ┌─────────────┐  │  │ │ Conflict     │ │  │ └──────────────┘ │   │   │
+│  │  │ │ Migrations  │  │  │ │ Resolver     │ │  │ ┌──────────────┐ │   │   │
+│  │  │ └─────────────┘  │  │ └──────────────┘ │  │ │ Print Service│ │   │   │
+│  │  └────────┬─────────┘  │ ┌──────────────┐ │  │ └──────────────┘ │   │   │
+│  │           │            │ │ Queue Manager│ │  └──────────────────┘   │   │
+│  │           │            │ └──────────────┘ │                         │   │
+│  │           │            └────────┬─────────┘                         │   │
+│  └───────────┼─────────────────────┼───────────────────────────────────┘   │
+│              │                     │                                       │
+└──────────────┼─────────────────────┼───────────────────────────────────────┘
+               │                     │
+     ┌─────────▼─────────┐           │
+     │      SQLite       │           │   (Internet Optional)
+     │   ┌───────────┐   │           │
+     │   │ App Data  │   │           │
+     │   ├───────────┤   │           ▼
+     │   │Change Log │   │     ┌─────────────────────┐
+     │   ├───────────┤   │     │   REMOTE SYNC API   │
+     │   │ Sync Meta │   │     │   (Self-hosted)     │
+     │   └───────────┘   │     │                     │
+     └───────────────────┘     │  ┌───────────────┐  │
+            LOCAL              │  │ PostgreSQL/   │  │
+                               │  │ MySQL         │  │
+                               │  └───────────────┘  │
+                               └─────────────────────┘
+                                      CLOUD/LAN
+2. Layer Separation
+Layer A: UI Layer (Renderer Process)
+
+┌────────────────────────────────────────────────────────────┐
+│                     UI LAYER                               │
+├────────────────────────────────────────────────────────────┤
+│  React Components                                          │
+│  ├── Pages (Setup, Inventory, Production, Reports...)     │
+│  ├── Shared Components (Tables, Forms, Modals)            │
+│  └── Layout (Sidebar, Header, Navigation)                  │
+│                                                            │
+│  State Management (Zustand)                                │
+│  ├── UI State (modals, loading, notifications)            │
+│  └── Cache State (fetched data for display)               │
+│                                                            │
+│  IPC Client                                                │
+│  └── window.api.* (exposed via contextBridge)             │
+└────────────────────────────────────────────────────────────┘
+Reasoning:
+
+React provides a familiar, component-based architecture
+Zustand over Redux: simpler, smaller bundle, no boilerplate
+UI holds no business logic—all data operations go through IPC
+Separation ensures the UI can be tested independently
+Layer B: IPC Bridge (Communication)
+
+┌────────────────────────────────────────────────────────────┐
+│                   IPC BRIDGE                               │
+├────────────────────────────────────────────────────────────┤
+│  preload.ts                                                │
+│  └── contextBridge.exposeInMainWorld('api', {             │
+│        products: { create, list, update, delete },        │
+│        production: { record, getDaily, ... },             │
+│        sync: { trigger, getStatus },                      │
+│        reports: { generatePDF, exportExcel }              │
+│      })                                                    │
+└────────────────────────────────────────────────────────────┘
+Reasoning:
+
+Electron's security model requires contextIsolation: true
+IPC bridge acts as a contract between UI and backend
+Typed interfaces (TypeScript) ensure compile-time safety
+Prevents renderer from accessing Node.js directly (security)
+Layer C: Local Database (SQLite)
+
+┌────────────────────────────────────────────────────────────┐
+│                  LOCAL DATABASE                            │
+├────────────────────────────────────────────────────────────┤
+│  better-sqlite3 (synchronous, fast, no external deps)     │
+│                                                            │
+│  Tables:                                                   │
+│  ├── factory_settings                                     │
+│  ├── machines                                              │
+│  ├── shifts                                                │
+│  ├── products                                              │
+│  ├── raw_materials                                         │
+│  ├── bill_of_materials                                    │
+│  ├── stock_transactions                                   │
+│  ├── clients                                               │
+│  ├── orders                                                │
+│  ├── production_entries                                   │
+│  ├── employees                                             │
+│  ├── shift_assignments                                    │
+│  │                                                         │
+│  │  ── SYNC INFRASTRUCTURE ──                             │
+│  ├── _change_log          (tracks all mutations)          │
+│  ├── _sync_metadata       (last sync timestamp, device)   │
+│  └── _conflict_archive    (resolved conflicts)            │
+└────────────────────────────────────────────────────────────┘
+Reasoning:
+
+better-sqlite3 over sql.js: native performance, no WASM overhead
+Synchronous API simplifies transaction handling
+Single .db file: easy backup, portable, no server process
+Change log table enables offline-first sync without complex CRDT
+Layer D: Sync Engine
+
+┌────────────────────────────────────────────────────────────┐
+│                   SYNC ENGINE                              │
+├────────────────────────────────────────────────────────────┤
+│                                                            │
+│  ┌─────────────────┐     ┌─────────────────────────────┐  │
+│  │ Change Tracker  │────▶│ _change_log table           │  │
+│  │ (DB Triggers)   │     │ {id, table, row_id, op,     │  │
+│  └─────────────────┘     │  data_json, timestamp,      │  │
+│                          │  device_id, synced: 0/1}    │  │
+│                          └─────────────────────────────┘  │
+│                                     │                      │
+│                                     ▼                      │
+│  ┌─────────────────────────────────────────────────────┐  │
+│  │              Sync Queue Manager                      │  │
+│  │  - Batches unsynced changes                         │  │
+│  │  - Retries on network failure                       │  │
+│  │  - Runs in background (setInterval or idle)         │  │
+│  └─────────────────────────────────────────────────────┘  │
+│                          │                                 │
+│           ┌──────────────┴──────────────┐                 │
+│           ▼                             ▼                 │
+│  ┌─────────────────┐         ┌─────────────────────────┐  │
+│  │  Push Changes   │         │   Pull Changes          │  │
+│  │  POST /sync     │         │   GET /sync?since=ts    │  │
+│  └─────────────────┘         └─────────────────────────┘  │
+│                          │                                 │
+│                          ▼                                 │
+│  ┌─────────────────────────────────────────────────────┐  │
+│  │            Conflict Resolver                         │  │
+│  │  Strategy: Last-Write-Wins + Supervisor Priority    │  │
+│  │  - Compare timestamps                               │  │
+│  │  - If same second: supervisor role wins             │  │
+│  │  - Archive losing version to _conflict_archive      │  │
+│  └─────────────────────────────────────────────────────┘  │
+│                                                            │
+└────────────────────────────────────────────────────────────┘
+Reasoning:
+
+Event-sourced change log instead of diffing entire tables
+SQLite triggers auto-capture INSERT/UPDATE/DELETE
+Conflict strategy is simple and deterministic (factory context: supervisor authority makes sense)
+Archive conflicts for audit trail (factories need accountability)
+No internet dependency for operations—sync is opportunistic
+Layer E: Remote Backend (Optional)
+
+┌────────────────────────────────────────────────────────────┐
+│               REMOTE SYNC API (Optional)                   │
+├────────────────────────────────────────────────────────────┤
+│  Node.js + Express (or Fastify)                           │
+│                                                            │
+│  Endpoints:                                                │
+│  POST /api/sync/push   - Receive changes from client      │
+│  GET  /api/sync/pull   - Return changes since timestamp   │
+│  POST /api/auth/device - Register/authenticate device     │
+│                                                            │
+│  Database: PostgreSQL (multi-tenant, scalable)            │
+│                                                            │
+│  Deployment Options:                                       │
+│  ├── Factory LAN server (Raspberry Pi / old PC)          │
+│  ├── Self-hosted VPS (DigitalOcean, Hetzner)             │
+│  └── Docker container                                     │
+└────────────────────────────────────────────────────────────┘
+Reasoning:
+
+Backend is 100% optional for single-site factories
+Multi-site factories can self-host on LAN (no cloud cost)
+PostgreSQL handles concurrent writes from multiple devices
+Device authentication prevents unauthorized sync
+3. Data Flow Diagram
+
+USER ACTION                    LOCAL                         REMOTE
+    │                            │                              │
+    │  [Create Product]          │                              │
+    │───────────────────────────▶│                              │
+    │                            │                              │
+    │                   ┌────────▼────────┐                     │
+    │                   │ Insert into     │                     │
+    │                   │ products table  │                     │
+    │                   └────────┬────────┘                     │
+    │                            │                              │
+    │                   ┌────────▼────────┐                     │
+    │                   │ Trigger adds    │                     │
+    │                   │ to _change_log  │                     │
+    │                   └────────┬────────┘                     │
+    │                            │                              │
+    │◀───────────────────────────┤  UI Updated                  │
+    │                            │                              │
+    │                            │  [Background: every 30s]     │
+    │                            │                              │
+    │                   ┌────────▼────────┐                     │
+    │                   │ Check internet  │                     │
+    │                   │ connectivity    │                     │
+    │                   └────────┬────────┘                     │
+    │                            │                              │
+    │                            │ Online?                      │
+    │                            ├──────Yes────────────────────▶│
+    │                            │              POST /sync/push │
+    │                            │                              │
+    │                            │◀─────────────────────────────┤
+    │                            │              200 OK          │
+    │                   ┌────────▼────────┐                     │
+    │                   │ Mark synced=1   │                     │
+    │                   │ in _change_log  │                     │
+    │                   └─────────────────┘                     │
+4. Summary of Reasoning
+Layer	Technology	Why This Choice
+UI	React + Zustand	Simple, fast, massive ecosystem, factory-friendly table components
+IPC	Electron contextBridge	Security isolation, typed API contract, testable
+Local DB	better-sqlite3	Native speed, single file, no dependencies, works offline
+Sync	Change-log + triggers	Minimal complexity, deterministic, auditable
+Conflict	Last-write-wins + role	Factory hierarchy makes this intuitive
+Backend	Node.js + PostgreSQL	Open source, optional, can run on LAN
+Packaging	Electron Builder	Produces .exe installer, handles auto-update
+5. Key Architectural Decisions
+Offline-first is default — App never requires network for core operations
+Single source of truth — Local SQLite is authoritative until sync
+Sync is additive — Changes are logged, not overwritten; history preserved
+No foreign cloud dependency — Self-hostable or LAN-only
+Simple beats clever — Last-write-wins > CRDT for factory context
+This architecture ensures factory workers can operate without internet while owners can optionally aggregate data across sites.

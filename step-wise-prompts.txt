@@ -1,0 +1,178 @@
+🧠 HOW TO DRIVE CLAUDE STEP-BY-STEP (MASTER SEQUENCE)
+⚠️ Rule: ONE follow-up at a time.
+Don’t paste everything together or Claude will hallucinate.
+🧩 PHASE 0 — FOUNDATION (Architecture Lock)
+🔹 Follow-up 0.1 — Architecture Validation
+Refine the high-level architecture you proposed.
+Ensure it is:
+- Offline-first
+- Desktop (Electron)
+- SQLite-based
+- Sync-capable
+Return:
+1. Final architecture diagram (ASCII)
+2. Clear separation of UI, local DB, sync, and backend
+3. Reasoning for each layer
+✔️ Outcome: Architecture freeze (no rewrites later)
+🗄️ PHASE 1 — DATA MODEL (MOST IMPORTANT)
+🔹 Follow-up 1.1 — Core Entities
+Design a factory-agnostic data model.
+
+List all entities with:
+- Table name
+- Columns
+- Data types
+- Relationships
+
+Cover:
+Factory
+Machines
+Employees
+Shifts
+Products
+Raw Materials
+BOM
+Inventory Transactions
+Production Logs
+Client Orders
+🔹 Follow-up 1.2 — SQLite Schema
+Convert the data model into:
+- SQLite CREATE TABLE statements
+- Primary & foreign keys
+- Indexes for performance
+
+Ensure it supports offline-first usage.
+🔹 Follow-up 1.3 — Migration Strategy
+Design a SQLite migration strategy:
+- Versioning
+- Backward compatibility
+- Safe schema upgrades in factories
+✔️ Outcome: Rock-solid local database
+🖥️ PHASE 2 — DESKTOP APP SETUP
+🔹 Follow-up 2.1 — Electron + React Boilerplate
+Generate a clean Electron + React boilerplate.
+
+Include:
+- Folder structure
+- Main process
+- Renderer process
+- SQLite integration
+- IPC communication
+🔹 Follow-up 2.2 — SQLite Service Layer
+Create a SQLite service layer.
+
+Include:
+- Connection handling
+- CRUD helpers
+- Transactions
+- Error handling
+✔️ Outcome: Desktop app runs offline
+🔁 PHASE 3 — OFFLINE SYNC ENGINE (CORE DIFFERENTIATOR)
+🔹 Follow-up 3.1 — Sync Design
+Design an event-based offline sync system.
+
+Include:
+- Event table schema
+- Event types
+- Device identification
+- Sync lifecycle
+🔹 Follow-up 3.2 — Conflict Resolution Rules
+Define conflict resolution rules for:
+- Inventory updates
+- Production entries
+- Order status changes
+- Employee-machine assignments
+🔹 Follow-up 3.3 — Sync Service Code
+Generate background sync service code for Electron.
+
+Include:
+- Network detection
+- Retry logic
+- Partial sync
+- Error recovery
+✔️ Outcome: Offline → online sync works reliably
+🧱 PHASE 4 — CORE BUSINESS MODULES (MVP)
+🔹 Follow-up 4.1 — Product & Inventory Module
+Generate code for:
+- Creating products
+- Managing raw materials
+- BOM handling
+- Stock in / stock out
+🔹 Follow-up 4.2 — Production Tracking
+Generate production tracking logic.
+
+Include:
+- Machine selection
+- Shift selection
+- Quantity produced
+- Wastage
+🔹 Follow-up 4.3 — Employee & Shift Assignment
+Generate:
+- Employee management
+- Shift definitions
+- Assign employees to machines per shift
+- Supervisor override logic
+✔️ Outcome: Factory operations covered
+📊 PHASE 5 — REPORTING (EXCEL KILLER)
+🔹 Follow-up 5.1 — Report Queries
+Generate SQL queries for:
+- Daily production report
+- Monthly material usage
+- Order completion status
+- Machine utilization
+- Employee shift summary
+🔹 Follow-up 5.2 — PDF & Excel Export
+Generate code to export reports to:
+- PDF
+- Excel (.xlsx)
+Ensure it works offline.
+✔️ Outcome: Managers stop using Excel
+🔐 PHASE 6 — AUTH & ROLES (FACTORY-FRIENDLY)
+🔹 Follow-up 6.1 — Offline Authentication
+Design offline-friendly authentication.
+
+Include:
+- Device-based registration
+- PIN login
+- Role-based access
+🔹 Follow-up 6.2 — Permission Rules
+Define permissions for:
+- Owner
+- Supervisor
+- Operator
+✔️ Outcome: Controlled access without internet
+🖨️ PHASE 7 — FACTORY UX POLISH
+🔹 Follow-up 7.1 — UX Guidelines
+Suggest UI/UX patterns for factory users:
+- Large buttons
+- Minimal typing
+- Shift-based dashboards
+🔹 Follow-up 7.2 — Sample Screens
+Generate React UI code for:
+- Production entry screen
+- Shift dashboard
+- Inventory screen
+✔️ Outcome: Usable on shop floor
+📦 PHASE 8 — INSTALLER & DEPLOYMENT
+🔹 Follow-up 8.1 — Windows Installer
+Generate Electron Builder config to create a Windows .exe installer.
+🔹 Follow-up 8.2 — Auto Update
+Design a safe auto-update strategy for factory desktop apps.
+✔️ Outcome: Easy rollout & upgrades
+☁️ PHASE 9 — CLOUD BACKEND (OPTIONAL BUT READY)
+🔹 Follow-up 9.1 — Sync API Design
+Design REST APIs for syncing:
+- Events
+- Master data
+- Reports
+🔹 Follow-up 9.2 — Backend Schema
+Generate PostgreSQL schema for cloud sync backend.
+✔️ Outcome: Multi-factory visibility
+🚀 PHASE 10 — PRODUCTION READINESS
+🔹 Follow-up 10.1 — Performance Optimization
+Optimize for low-end factory laptops.
+🔹 Follow-up 10.2 — Backup & Recovery
+Design backup & restore strategy for offline SQLite DB.
+🔹 Follow-up 10.3 — Common Pitfalls
+List common mistakes in factory software and how to avoid them.
+✔️ Outcome: Production-ready software

@@ -1,0 +1,127 @@
+Folder Structure
+
+udyogOS/
+├── package.json                    # Dependencies & scripts
+├── tsconfig.json                   # TypeScript config (base)
+├── tsconfig.main.json              # TypeScript config (main process)
+├── vite.config.ts                  # Vite config (renderer)
+│
+├── database/
+│   ├── schema.sql                  # Full SQLite schema
+│   ├── MIGRATION_STRATEGY.md       # Migration docs
+│   └── migrations/                 # Migration files
+│       ├── 20240101000000_initial_schema.sql
+│       └── ...
+│
+└── src/
+    ├── main/                       # ELECTRON MAIN PROCESS
+    │   ├── index.ts                # Entry point
+    │   ├── preload.ts              # IPC bridge (contextBridge)
+    │   ├── updater.ts              # Auto-updater
+    │   │
+    │   ├── database/
+    │   │   ├── index.ts            # DB module & utilities
+    │   │   ├── migrator.ts         # Migration runner
+    │   │   └── repositories/
+    │   │       ├── base.ts         # Base repository class
+    │   │       ├── factory.ts
+    │   │       ├── products.ts
+    │   │       ├── machines.ts
+    │   │       ├── employees.ts
+    │   │       ├── production.ts
+    │   │       └── orders.ts
+    │   │
+    │   ├── ipc/
+    │   │   ├── index.ts            # IPC registration
+    │   │   └── handlers/
+    │   │       ├── factory.ts
+    │   │       ├── products.ts
+    │   │       ├── machines.ts
+    │   │       ├── employees.ts
+    │   │       ├── production.ts
+    │   │       ├── orders.ts
+    │   │       ├── reports.ts
+    │   │       └── sync.ts
+    │   │
+    │   └── services/
+    │       ├── reports.ts          # Report generation
+    │       └── sync.ts             # Offline sync
+    │
+    ├── renderer/                   # REACT RENDERER PROCESS
+    │   ├── index.html              # HTML entry
+    │   └── src/
+    │       ├── main.tsx            # React entry
+    │       ├── App.tsx             # Root component
+    │       │
+    │       ├── store/
+    │       │   └── index.ts        # Zustand store
+    │       │
+    │       ├── components/
+    │       │   ├── LoadingScreen.tsx
+    │       │   └── Layout/
+    │       │       ├── index.tsx
+    │       │       ├── Sidebar.tsx
+    │       │       ├── Header.tsx
+    │       │       └── Layout.module.css
+    │       │
+    │       ├── pages/
+    │       │   ├── Dashboard/
+    │       │   │   ├── index.tsx
+    │       │   │   └── Dashboard.module.css
+    │       │   └── Setup/
+    │       │       ├── SetupWizard.tsx
+    │       │       └── SetupWizard.module.css
+    │       │
+    │       └── styles/
+    │           └── global.css      # CSS variables & base styles
+    │
+    └── shared/
+        └── types/
+            └── index.ts            # Shared TypeScript types
+Key Features
+1. Main Process
+Window management with single instance lock
+Database initialization on startup
+Auto-updater integration
+2. IPC Communication (Secure)
+
+// Preload exposes typed API via contextBridge
+window.api.products.list()
+window.api.production.create(input)
+window.api.sync.trigger()
+3. SQLite Integration
+better-sqlite3 for native performance
+Repository pattern for data access
+Automatic change tracking via triggers
+Migration system with versioning
+4. Renderer (React)
+Zustand for state management
+CSS Modules for styling
+Setup wizard for first-time users
+Dashboard with stats cards
+Usage
+
+# Install dependencies
+npm install
+
+# Development (runs Vite + Electron)
+npm run dev
+
+# Build for production
+npm run build
+
+# Package as installer
+npm run package:win   # Windows
+npm run package:mac   # macOS
+npm run package:linux # Linux
+IPC API Overview
+Domain	Methods
+app	getInfo
+factory	get, create, update, isSetup
+products	list, get, create, update, delete, search, lowStock
+machines	list, get, create, update, delete, getActive
+employees	list, get, create, update, delete, getActive, getByRole
+production	list, get, create, update, getByDate, getDailySummary, verify
+orders	list, get, create, update, updateStatus, delete, getPending, getOverdue
+reports	dailyProduction, monthlySummary, orderStatus, inventory, exportPdf, exportExcel
+sync	getStatus, trigger, configure, getPendingCount, createBackup, listBackups

@@ -1,0 +1,110 @@
+You are a senior software architect and full-stack engineer.
+
+I want to build a ZERO-COST, offline-first factory management software that can be installed on a factory laptop/desktop (Windows) and works even without internet.
+
+GOAL:
+Replace Excel sheets used by factories with a simple, installable desktop application.
+
+STRICT CONSTRAINTS:
+- ZERO licensing cost
+- Open-source technologies only
+- Must work fully offline
+- Internet is optional (used only for syncing later)
+- Target users are factories with limited technical skills
+- Windows desktop is the primary platform
+
+BUSINESS REQUIREMENTS:
+The software must support ANY type of factory (textile, plastic, FMCG, metal, etc).
+
+Core modules:
+1. Factory & Business Setup
+   - Factory details
+   - Machines list
+   - Shift definitions (morning / evening / night)
+
+2. Product & Raw Material Management
+   - Products manufactured
+   - Raw materials used
+   - Bill of Materials (BOM)
+   - Stock in / stock out
+   - Wastage tracking
+
+3. Client & Order Management
+   - Clients
+   - Orders (quantity, deadline)
+   - Order status tracking
+
+4. Production Tracking
+   - Which machine produced what
+   - Quantity produced
+   - Date, shift, operator
+   - Machine utilization
+
+5. Employee & Shift Assignment
+   - Employees
+   - Shift timings
+   - Assign employees to machines per shift
+   - Supervisor override support
+
+6. Reports (Excel Replacement)
+   - Daily production report
+   - Monthly material usage
+   - Order completion status
+   - Machine utilization
+   - Employee shift summary
+   - Export to PDF and Excel
+
+7. Offline-First Requirement (CRITICAL)
+   - Must work without internet
+   - All data stored locally
+   - Automatic sync when internet is available
+   - Conflict resolution rules (last write wins / supervisor priority)
+
+TECHNICAL REQUIREMENTS:
+- Desktop application (installable .exe)
+- Offline local database
+- No cloud dependency for daily operations
+- Simple UI (Excel-friendly)
+- Print support
+
+TECH STACK (ZERO COST ONLY):
+- Desktop framework: Electron
+- UI: React
+- Local database: SQLite
+- Backend (optional cloud sync): Node.js or Java (open source)
+- Reporting: Open-source PDF & Excel libraries
+- Packaging: Electron Builder
+
+WHAT I WANT YOU TO GENERATE:
+1. High-level system architecture (text + ASCII diagram)
+2. Folder structure for the desktop app
+3. Database schema (SQLite tables)
+4. Offline-sync strategy (event-based)
+5. Electron + React setup steps
+6. Sample code for:
+   - SQLite initialization
+   - Creating products
+   - Recording production
+   - Assigning employee to machine & shift
+   - Generating a daily report
+7. Background sync service design
+8. Installer & auto-update approach
+9. Step-by-step development roadmap:
+   - MVP (30 days)
+   - Phase 2
+   - Phase 3
+10. Common mistakes to avoid in factory software
+
+IMPORTANT:
+- Keep the solution SIMPLE and PRACTICAL
+- Assume low-end factory laptops
+- Avoid over-engineering
+- Focus on real factory workflows, not enterprise ERP complexity
+
+Respond with:
+- Clear headings
+- Code blocks where needed
+- Explanations before code
+- Production-ready guidance
+
+Do NOT use paid services or SaaS tools.
